@@ -642,6 +642,12 @@ class LoopConfig(BaseModel):
     dataset_format: Literal["ase_db", "extxyz"] = "extxyz"
     resume: bool = True
     fail_fast: bool = False  # if True, abort on any VASP failure
+    dft_mode: Literal["run", "record_only"] = Field(
+        "run",
+        description="record_only: write the DFT-escalation verdict of every selected "
+        "candidate to dft_escalation.json and end the iteration without DFT, dataset "
+        "append or training.",
+    )
     benchmark_sets: list[BenchmarkSet] = Field(
         default_factory=list,
         description="Frozen evaluation sets scored with the model in use after each "

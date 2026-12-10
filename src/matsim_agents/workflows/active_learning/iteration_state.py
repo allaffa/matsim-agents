@@ -59,6 +59,8 @@ class IterationState:
     new_logdir: str | None = None
     timings_sec: dict[str, float] = field(default_factory=dict)
     notes: str | None = None
+    # loop.dft_mode == "record_only": candidates that would have been sent to DFT.
+    dft_escalation: dict[str, Any] | None = None
     # Scores of the model in use on loop.benchmark_sets, after this iteration's decisions.
     benchmark: dict[str, Any] = field(default_factory=dict)
 

@@ -247,6 +247,31 @@ def run_active_learning(
             models.close()
 
 
+def _record_dft_escalation(cfg: ALConfig, selected: list, it_dir: Path) -> dict:
+    """Write which selected candidates would go to DFT, and why, without running it."""
+    import json
+
+    threshold = cfg.acquisition.min_uncertainty_eV_per_A
+    record = {
+        "dft_mode": "record_only",
+        "strategy": cfg.acquisition.strategy,
+        "min_uncertainty_eV_per_A": threshold,
+        "n_escalate": len(selected),
+        "escalate": [
+            {
+                "candidate_id": c.candidate_id,
+                "n_atoms": len(c.atoms),
+                "sampling_method": c.sampling_method,
+                "uncertainty_eV_per_A": c.uncertainty,
+                "above_threshold": None if c.uncertainty is None else c.uncertainty >= threshold,
+            }
+            for c in selected
+        ],
+    }
+    (it_dir / "dft_escalation.json").write_text(json.dumps(record, indent=2) + "\n")
+    return {"n_escalate": len(selected), "path": str(it_dir / "dft_escalation.json")}
+
+
 def _run_iterations(
     cfg: ALConfig,
     placement: Placement,
@@ -399,6 +424,16 @@ def _run_iterations(
             # memory before DFT and training, unless they use other devices.
             del primary_calc, ensemble_calcs
             models.after_scoring()
+
+            if cfg.loop.dft_mode == "record_only":
+                state.dft_escalation = _record_dft_escalation(cfg, selected, it_dir)
+                state.notes = (
+                    f"record_only: {len(selected)} candidate(s) would be escalated to DFT; "
+                    "no DFT, dataset append or training."
+                )
+                log.info("Iter %d: %s", i, state.notes)
+                state.status = "complete"
+                break
 
             # Full DFT NEB escalation can run for a long time on the DFT devices, so it
             # starts only once the surrogate has released its memory.
